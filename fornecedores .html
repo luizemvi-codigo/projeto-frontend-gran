@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Gerenciamento de Fornecedores</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 15px; text-decoration: none; color: #007BFF; font-weight: bold; }
+        form { background: white; padding: 15px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 400px; margin-bottom: 20px; }
+        input, button { display: block; width: 100%; margin-bottom: 10px; padding: 8px; box-sizing: border-box; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #28A745; color: white; }
+        .btn-delete { background-color: #DC3545; color: white; border: none; padding: 5px 10px; cursor: pointer; }
+        .btn-edit { background-color: #FFC107; color: black; border: none; padding: 5px 10px; cursor: pointer; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="produtos.html">Produtos</a> | 
+        <a href="fornecedores.html">Fornecedores</a> | 
+        <a href="associacao.html">Associações</a>
+    </nav>
+
+    <h2>Gerenciar Fornecedores</h2>
+    
+    <form id="form-fornecedor">
+        <input type="hidden" id="forn-id">
+        <input type="text" id="forn-nome" placeholder="Nome do Fornecedor" required>
+        <input type="text" id="forn-cnpj" placeholder="CNPJ" required>
+        <input type="text" id="forn-endereco" placeholder="Endereço" required>
+        <input type="text" id="forn-contato" placeholder="Contato (Telefone/Email)" required>
+        <button type="submit" id="btn-salvar">Salvar Fornecedor</button>
+    </form>
+
+    <h3>Lista de Fornecedores</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>CNPJ</th>
+                <th>Nome</th>
+                <th>Endereço</th>
+                <th>Contato</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabela-fornecedores">
+            </tbody>
+    </table>
+
+    <script>
+        const API_URL = 'http://localhost:3000/fornecedores';
+
+        document.addEventListener('DOMContentLoaded', obterFornecedores);
+
+        async function obterFornecedores() {
+            const res = await fetch(API_URL);
+            const fornecedores = await res.json();
+            const tbody = document.getElementById('tabela-fornecedores');
+            tbody.innerHTML = '';
+            
+            fornecedores.forEach(f => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${f.cnpj}</td>
+                        <td>${f.nome}</td>
+                        <td>${f.endereco}</td>
+                        <td>${f.contato}</td>
+                        <td>
+                            <button class="btn-edit" onclick="prepararEdicao('${f.id}', '${f.nome}', '${f.cnpj}', '${f.endereco}', '${f.contato}')">Editar</button>
+                            <button class="btn-delete" onclick="deletarFornecedor('${f.id}')">Excluir</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        document.getElementById('form-fornecedor').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('forn-id').value;
+            const dados = {
+                nome: document.getElementById('forn-nome').value,
+                cnpj: document.getElementById('forn-cnpj').value,
+                endereco: document.getElementById('forn-endereco').value,
+                contato: document.getElementById('forn-contato').value
+            };
+
+            let url = API_URL;
+            let metodo = 'POST';
+
+            if (id) {
+                url = `${API_URL}/${id}`;
+                metodo = 'PUT';
+            }
+
+            await fetch(url, {
+                method: metodo,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dados)
+            });
+
+            document.getElementById('form-fornecedor').reset();
+            document.getElementById('forn-id').value = '';
+            document.getElementById('btn-salvar').innerText = 'Salvar Fornecedor';
+            obterFornecedores();
+        });
+
+        function prepararEdicao(id, nome, cnpj, endereco, contato) {
+            document.getElementById('forn-id').value = id;
+            document.getElementById('forn-nome').value = nome;
+            document.getElementById('forn-cnpj').value = cnpj;
+            document.getElementById('forn-endereco').value = endereco;
+            document.getElementById('forn-contato').value = contato;
+            document.getElementById('btn-salvar').innerText = 'Atualizar Fornecedor';
+        }
+
+        async function deletarFornecedor(id) {
+            if (confirm('Deseja realmente excluir este fornecedor?')) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                obterFornecedores();
+            }
+        }
+    </script>
+</body>
+</html>

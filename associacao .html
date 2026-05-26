@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Associação Produto e Fornecedor</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 15px; text-decoration: none; color: #007BFF; font-weight: bold; }
+        .box { background: white; padding: 15px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 500px; margin-bottom: 20px; }
+        select, button { display: block; width: 100%; margin-bottom: 10px; padding: 8px; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #17A2B8; color: white; }
+        .btn-unlink { background-color: #DC3545; color: white; border: none; padding: 5px 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="produtos.html">Produtos</a> | 
+        <a href="fornecedores.html">Fornecedores</a> | 
+        <a href="associacao.html">Associações</a>
+    </nav>
+
+    <h2>Associação de Produtos e Fornecedores</h2>
+
+    <div class="box">
+        <h3>Criar Nova Associação</h3>
+        <label for="select-produto">Selecione o Produto:</label>
+        <select id="select-produto"><option value="">Carregando...</option></select>
+
+        <label for="select-fornecedor">Selecione o Fornecedor:</label>
+        <select id="select-fornecedor"><option value="">Carregando...</option></select>
+
+        <button id="btn-associar" style="background-color: #17A2B8; color: white; font-weight: bold; border: none; cursor: pointer;">Associar</button>
+    </div>
+
+    <h3>Relações Existentes</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th>Fornecedor</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabela-associacoes">
+            </tbody>
+    </table>
+
+    <script>
+        // Ajuste essas URLs conforme as rotas exatas criadas no seu backend
+        const URL_PROD = 'http://localhost:3000/produtos';
+        const URL_FORN = 'http://localhost:3000/fornecedores';
+        const URL_ASSOC = 'http://localhost:3000/associacoes'; // ou rota que gerencie os vínculos
+
+        document.addEventListener('DOMContentLoaded', () => {
+            carregarSelects();
+            obterAssociaoes();
+        });
+
+        // Preenche as caixas de seleção com dados do banco
+        async function carregarSelects() {
+            // Buscar produtos
+            const resProd = await fetch(URL_PROD);
+            const produtos = await resProd.json();
+            const selectProd = document.getElementById('select-produto');
+            selectProd.innerHTML = '<option value="">-- Escolha um Produto --</option>';
+            produtos.forEach(p => {
+                selectProd.innerHTML += `<option value="${p.id}">${p.nome} (Cód: ${p.codigo_barras || p.codigo})</option>`;
+            });
+
+            // Buscar fornecedores
+            const resForn = await fetch(URL_FORN);
+            const fornecedores = await resForn.json();
+            const selectForn = document.getElementById('select-fornecedor');
+            selectForn.innerHTML = '<option value="">-- Escolha um Fornecedor --</option>';
+            fornecedores.forEach(f => {
+                selectForn.innerHTML += `<option value="${f.id}">${f.nome} (CNPJ: ${f.cnpj})</option>`;
+            });
+        }
+
+        // Listar as associações já feitas
+        async function obterAssociaoes() {
+            const res = await fetch(URL_ASSOC);
+            const associacoes = await res.json();
+            const tbody = document.getElementById('tabela-associacoes');
+            tbody.innerHTML = '';
+
+            associacoes.forEach(as => {
+                // Dependendo de como seu backend retorna o JSON da tabela pivô (intermediária),
+                // você pode precisar adaptar as chaves abaixo (ex: as.Produto.nome ou as.nome_produto)
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${as.produto_nome || (as.Produto ? as.Produto.nome : 'Produto ID: ' + as.produto_id)}</td>
+                        <td>${as.fornecedor_nome || (as.Fornecedor ? as.Fornecedor.nome : 'Fornecedor ID: ' + as.fornecedor_id)}</td>
+                        <td>
+                            <button class="btn-unlink" onclick="removerAssociacao('${as.id}', '${as.produto_id}', '${as.fornecedor_id}')">Desassociar</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Enviar os IDs para criar a relação no backend
+        document.getElementById('btn-associar').addEventListener('click', async () => {
+            const produto_id = document.getElementById('select-produto').value;
+            const fornecedor_id = document.getElementById('select-fornecedor').value;
+
+            if (!produto_id || !fornecedor_id) {
+                alert('Por favor, selecione ambos os campos para associar.');
+                return;
+            }
+
+            await fetch(URL_ASSOC, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ produto_id, fornecedor_id }) // Verifique se o seu backend espera estes exatos nomes de chave
+            });
+
+            obterAssociaoes();
+        });
+
+        // Remover a relação (Desassociar)
+        async function removerAssociacao(id, produtoId, fornecedorId) {
+            if (confirm('Deseja romper a associação entre este produto e fornecedor?')) {
+                // Altere a estratégia de DELETE conforme seu backend foi desenhado:
+                // Se deleta pelo ID da tabela intermediária: ${URL_ASSOC}/${id}
+                // Se deleta enviando chaves no corpo ou query params, mude a URL/configuração abaixo.
+                await fetch(`${URL_ASSOC}/${id}`, { method: 'DELETE' }); 
+                obterAssociaoes();
+            }
+        }
+    </script>
+</body>
+</html>
